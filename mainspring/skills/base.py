@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from mainspring.plugins.base import InvokeContext, PluginManifest
-from mainspring.ports import FlowRunner, SubagentRunner
+from mainspring.ports import FlowRunner, StructuredSubagentRunner, SubagentRunner
 
 
 class Skill(ABC):
@@ -20,11 +20,13 @@ class Skill(ABC):
         manifest: PluginManifest,
         body: dict,
         run_subagent: SubagentRunner | None = None,
+        run_structured_subagent: StructuredSubagentRunner | None = None,
         run_flow: FlowRunner | None = None,
     ) -> None:
         self._manifest = manifest
         self._body = body or {}
         self._run_subagent = run_subagent
+        self._run_structured_subagent = run_structured_subagent
         self._run_flow = run_flow
 
     @property
@@ -44,6 +46,7 @@ def build_skill(
     manifest: PluginManifest,
     body: dict,
     run_subagent: SubagentRunner | None = None,
+    run_structured_subagent: StructuredSubagentRunner | None = None,
     run_flow: FlowRunner | None = None,
 ) -> Skill:
     """Instantiate the concrete skill class for a given form."""
@@ -61,4 +64,10 @@ def build_skill(
     skill_cls = cls.get(type_)
     if skill_cls is None:
         raise ValueError(f"unknown skill type: {type_}")
-    return skill_cls(manifest, body, run_subagent=run_subagent, run_flow=run_flow)
+    return skill_cls(
+        manifest,
+        body,
+        run_subagent=run_subagent,
+        run_structured_subagent=run_structured_subagent,
+        run_flow=run_flow,
+    )

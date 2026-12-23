@@ -26,7 +26,8 @@ export MAINSPRING_MODEL=deepseek/deepseek-chat
 |------|-----------|------|
 | `first_example.py` | 最小闭环 | `AgentRuntime.run` 跑一个带工具调用的 Agent |
 | `plugins_tools.py` | 插件 / 工具 | 自定义 `BaseTool`、完整 `Plugin`、`PluginRegistry`、`ToolAsPlugin` |
-| `skills_example.py` | 技能 | 四形态 Skill（prompt/function/flow/agent）+ `SkillManager` |
+| `skills_example.py` | 技能 | 四形态 Skill（prompt/function/flow/agent）+ `SkillManager`，包含结构化子 Agent 委派 |
+| `multi_agent.py` | 多 Agent | 结构化委派、并行任务图、依赖映射、任务图聚合和 AgentRuntime 集成 |
 | `memory.py` | 记忆 | Working / LongTerm / Consolidator / Reflector / MemoryManager |
 | `knowledge.py` | 知识 | `Knowledge`/`Retriever` 端口 + `KnowledgePlugin` + 知识回退 |
 | `permissions_hitl.py` | 权限 / HITL | `check_permission` + 高危暂停 → `resume` 续跑（checkpoint） |
@@ -43,4 +44,6 @@ export MAINSPRING_MODEL=deepseek/deepseek-chat
 - **注入端口**：`RuntimeDeps(llm=..., permission_checker=..., long_term_memory=..., knowledge=..., event_sink=..., checkpointer=..., subagent_runner=..., flow_runner=..., retry=...)`
 - **装配插件**：`AgentDefinition(model=..., system_prompt=..., plugins=registry.all())`
 - **驱动运行**：`AgentRuntime().run(definition, task, RunContext(...), deps)` → `RunResult`
+- **结构化委派**：`SkillManager(run_structured_subagent=...)` + `DelegationRequest` / `SubagentResult`
+- **任务图执行**：`TaskGraphRuntime(executor).run(graph)`，由宿主提供任务执行器
 - **暂停恢复**：`AgentRuntime().resume(definition, run_id, approvals, deps)`（需 `checkpointer`）

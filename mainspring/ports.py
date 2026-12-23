@@ -161,6 +161,9 @@ class InvokeContext(BaseModel):
     trace_id: str | None = None
     session_id: str | None = None
     subagent_depth: int = 0
+    task_id: str | None = None
+    parent_task_id: str | None = None
+    correlation_id: str | None = None
 
 
 class Plugin(Protocol):
@@ -358,7 +361,39 @@ class EventSink(Protocol):
 
 
 # --------------------------------------------------------------------------- subgraph runners
+class DelegationRequest(BaseModel):
+    """Structured request passed from a parent agent to a specialist agent."""
+
+    task_id: str
+    goal: str
+    inputs: dict[str, Any] = Field(default_factory=dict)
+    constraints: list[str] = Field(default_factory=list)
+    output_schema: dict[str, Any] = Field(default_factory=dict)
+    context_refs: list[str] = Field(default_factory=list)
+    deadline_seconds: float | None = None
+    budget: dict[str, Any] = Field(default_factory=dict)
+    correlation_id: str | None = None
+
+
+class SubagentResult(BaseModel):
+    """Structured result returned by a specialist agent to its caller."""
+
+    task_id: str
+    status: str
+    output: Any = None
+    summary: str = ""
+    artifacts: list[dict[str, Any]] = Field(default_factory=list)
+    error: dict[str, Any] | None = None
+    usage: Usage = Field(default_factory=Usage)
+    child_run_id: str | None = None
+    trace_id: str | None = None
+    next_actions: list[str] = Field(default_factory=list)
+
+
 SubagentRunner = Callable[[str, str, InvokeContext], Awaitable[str]]  # (agent_ref, task, ctx)
+StructuredSubagentRunner = Callable[
+    [str, DelegationRequest, InvokeContext], Awaitable[SubagentResult]
+]  # (agent_ref, request, ctx)
 FlowRunner = Callable[[dict, InvokeContext, dict], Awaitable[str]]  # (graph_spec, ctx, kw)
 
 
