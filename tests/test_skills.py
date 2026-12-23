@@ -1,6 +1,7 @@
 import pytest
 
 from mainspring.plugins.base import InvokeContext, PluginManifest
+from mainspring.ports import DelegationRequest, SubagentResult
 from mainspring.skills.agent_skill import AgentSkill
 from mainspring.skills.base import build_skill
 from mainspring.skills.flow_skill import FlowSkill
@@ -79,6 +80,64 @@ async def test_agent_skill_dispatches_to_run_subagent():
 
 
 @pytest.mark.asyncio
+async def test_agent_skill_dispatches_structured_request():
+    calls: list = []
+
+    async def fake_structured_sub(agent_ref, request, ctx):
+        calls.append((agent_ref, request, ctx.task_id, ctx.correlation_id))
+        return SubagentResult(
+            task_id=request.task_id,
+            status="completed",
+            output={"answer": "sub result"},
+            artifacts=[{"kind": "citation", "payload": {"id": "chunk_1"}}],
+        )
+
+    skill = AgentSkill(
+        PluginManifest(name="escalate", kind="skill"),
+        {"agent_ref": "agent_x"},
+        run_structured_subagent=fake_structured_sub,
+    )
+    out = await skill.invoke(
+        InvokeContext(task_id="parent_task", correlation_id="corr_1"),
+        task="please help",
+        inputs={"question": "what?"},
+        output_schema={"type": "object"},
+    )
+
+    assert calls[0][0] == "agent_x"
+    assert calls[0][1] == DelegationRequest(
+        task_id="parent_task",
+        goal="please help",
+        inputs={"question": "what?"},
+        output_schema={"type": "object"},
+        correlation_id="corr_1",
+    )
+    assert calls[0][2:] == ("parent_task", "corr_1")
+    assert '"status":"completed"' in out
+    assert '"kind":"citation"' in out
+
+
+@pytest.mark.asyncio
+async def test_agent_skill_structured_request_prefers_explicit_request():
+    async def fake_structured_sub(agent_ref, request, ctx):
+        assert agent_ref == "agent_x"
+        assert request.task_id == "task_1"
+        assert request.goal == "explicit goal"
+        return SubagentResult(task_id=request.task_id, status="completed")
+
+    skill = AgentSkill(
+        PluginManifest(name="escalate", kind="skill"),
+        {"agent_ref": "agent_x"},
+        run_structured_subagent=fake_structured_sub,
+    )
+    out = await skill.invoke(
+        InvokeContext(),
+        request={"task_id": "task_1", "goal": "explicit goal"},
+    )
+    assert '"status":"completed"' in out
+
+
+@pytest.mark.asyncio
 async def test_agent_skill_missing_agent_ref():
     skill = AgentSkill(PluginManifest(name="escalate", kind="skill"), {})
     out = await skill.invoke(InvokeContext())
@@ -96,6 +155,26 @@ def test_build_skill_dispatch():
     skill = build_skill("prompt", PluginManifest(name="s", kind="skill"), {"template": "hi"})
     assert isinstance(skill, PromptSkill)
     assert skill.type == "prompt"
+
+
+@pytest.mark.asyncio
+async def test_build_skill_passes_structured_subagent():
+    async def fake_structured_sub(agent_ref, request, ctx):
+        assert agent_ref == "agent_x"
+        assert request.task_id == "task_1"
+        return SubagentResult(task_id=request.task_id, status="completed")
+
+    skill = build_skill(
+        "agent",
+        PluginManifest(name="delegate", kind="skill"),
+        {"agent_ref": "agent_x"},
+        run_structured_subagent=fake_structured_sub,
+    )
+    out = await skill.invoke(
+        InvokeContext(),
+        request={"task_id": "task_1", "goal": "delegate work"},
+    )
+    assert '"status":"completed"' in out
 
 
 def test_build_skill_unknown_type_raises():

@@ -1,7 +1,7 @@
 from typing import Any
 
 from mainspring.plugins.base import PluginManifest
-from mainspring.ports import FlowRunner, SubagentRunner
+from mainspring.ports import FlowRunner, StructuredSubagentRunner, SubagentRunner
 from mainspring.skills.base import Skill, build_skill
 
 
@@ -15,9 +15,11 @@ class SkillManager:
     def __init__(
         self,
         run_subagent: SubagentRunner | None = None,
+        run_structured_subagent: StructuredSubagentRunner | None = None,
         run_flow: FlowRunner | None = None,
     ) -> None:
         self._run_subagent = run_subagent
+        self._run_structured_subagent = run_structured_subagent
         self._run_flow = run_flow
 
     def build(self, record: dict[str, Any]) -> Skill:
@@ -40,5 +42,6 @@ class SkillManager:
             manifest,
             record.get("body") or {},
             run_subagent=self._run_subagent,
+            run_structured_subagent=self._run_structured_subagent,
             run_flow=self._run_flow,
         )

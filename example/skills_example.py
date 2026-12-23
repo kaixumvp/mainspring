@@ -13,12 +13,27 @@ from _shared import ScriptedLLM, finish, tool_call
 
 from mainspring import AgentDefinition, AgentRuntime, RunContext, RuntimeDeps
 from mainspring.plugins.registry import PluginRegistry
-from mainspring.ports import InvokeContext
+from mainspring.ports import DelegationRequest, InvokeContext, SubagentResult
 from mainspring.skills.manager import SkillManager
 
 
 async def run_subagent(agent_ref: str, task: str, ctx) -> str:
     return f"[subagent:{agent_ref}] 完成：{task}"
+
+
+async def run_structured_subagent(
+    agent_ref: str,
+    request: DelegationRequest,
+    ctx: InvokeContext,
+) -> SubagentResult:
+    return SubagentResult(
+        task_id=request.task_id,
+        status="completed",
+        output={"agent": agent_ref, "answer": request.goal},
+        summary=f"{agent_ref} 已完成结构化委派",
+        child_run_id="run_child_001",
+        trace_id=ctx.trace_id,
+    )
 
 
 async def run_flow(graph_spec: dict, ctx, kwargs: dict) -> str:
@@ -70,7 +85,11 @@ RECORDS = [
 
 
 async def main() -> None:
-    manager = SkillManager(run_subagent=run_subagent, run_flow=run_flow)
+    manager = SkillManager(
+        run_subagent=run_subagent,
+        run_structured_subagent=run_structured_subagent,
+        run_flow=run_flow,
+    )
     registry = PluginRegistry()
     for record in RECORDS:
         registry.register(manager.build(record))
@@ -82,7 +101,16 @@ async def main() -> None:
         ("skill_summarize", {"topic": "季度复盘"}),
         ("skill_make_brief", {"topic": "季度复盘", "audience": "产品团队"}),
         ("skill_quarterly", {"topic": "季度复盘"}),
-        ("skill_delegate", {"task": "分析用户反馈"}),
+        (
+            "skill_delegate",
+            {
+                "request": {
+                    "task_id": "task_structured_001",
+                    "goal": "分析用户反馈",
+                    "inputs": {"source": "客服工单"},
+                }
+            },
+        ),
     ]:
         print(f"- {name}: {await registry.invoke(name, ctx, **args)}")
 

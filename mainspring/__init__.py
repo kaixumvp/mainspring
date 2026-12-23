@@ -2,7 +2,7 @@
 
 import logging
 
-__version__ = "3.6.0"
+__version__ = "3.7.0"
 
 from mainspring.context import SlidingWindowContext
 from mainspring.core.context import ContextPolicy
@@ -15,6 +15,7 @@ from mainspring.core.runtime import (
     RuntimeDeps,
     Step,
 )
+from mainspring.tasks import TaskGraph, TaskGraphResult, TaskGraphRuntime, TaskResult, TaskSpec
 
 __all__ = [
     "AgentDefinition",
@@ -26,6 +27,11 @@ __all__ = [
     "RuntimeDeps",
     "SlidingWindowContext",
     "Step",
+    "TaskGraph",
+    "TaskGraphResult",
+    "TaskGraphRuntime",
+    "TaskResult",
+    "TaskSpec",
     "__version__",
 ]
 
